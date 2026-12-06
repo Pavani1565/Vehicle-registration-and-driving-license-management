@@ -1,0 +1,18 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+const root=path.resolve(import.meta.dirname,'..');
+const required=['README.md','.env.example','package.json','.gitignore','client/package.json','client/index.html','client/src/App.tsx','client/src/style.css','server/package.json','server/src/app.ts','server/src/routes/index.ts','server/src/middleware/auth.ts','server/prisma/schema.prisma','server/prisma/seed.ts'];
+for(const f of required) assert.ok(fs.existsSync(path.join(root,f)),`Missing ${f}`);
+const schema=fs.readFileSync(path.join(root,'server/prisma/schema.prisma'),'utf8');
+for(const model of ['User','CitizenProfile','VehicleApplication','DrivingLicenseApplication','LearnerLicenseApplication','LicenseRenewal','DuplicateLicenseApplication','OwnershipTransfer','Document','Payment','Appointment','DrivingTestResult','Notification','ApplicationStatusHistory','FeeStructure','Certificate','ActivityLog','Application']) assert.match(schema,new RegExp(`model ${model}\\s*\\{`),`Missing Prisma model ${model}`);
+const routes=fs.readFileSync(path.join(root,'server/src/routes/index.ts'),'utf8');
+for(const route of ['/auth/register','/auth/login','/applications','/payments','/appointments','/notifications','/admin/analytics','/certificates/']) assert.ok(routes.includes(route),`Missing API route ${route}`);
+assert.match(routes,/allow\('ADMIN'\)/,'Admin role guard missing');
+assert.match(routes,/allow\('CITIZEN'\)/,'Citizen role guard missing');
+assert.match(routes,/pg_advisory_xact_lock/,'Appointment capacity transaction lock missing');
+const app=fs.readFileSync(path.join(root,'server/src/app.ts'),'utf8');
+assert.doesNotMatch(app,/express\.static\(.*uploads/,'Uploads must not be publicly exposed');
+const client=fs.readFileSync(path.join(root,'client/src/App.tsx'),'utf8');
+for(const route of ['/dashboard','/applications','/appointments','/payments','/notifications','/reports']) assert.ok(client.includes(route),`Missing client route ${route}`);
+console.log(`Static project verification passed: ${required.length} required files, 18 Prisma models, API/auth/security checks, and primary UI routes.`);
